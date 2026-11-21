@@ -11,7 +11,7 @@ try {
   tg.MainButton.hide();
 } catch (error) {}
 
-const MANAGER_USERNAME = "tonnnya_t";
+const MANAGER_USERNAME = "freshdecor_rental";
 const FAVORITES_STORAGE_KEY = "freshdecor_favorites_v1";
 const CATEGORY_ASSET_VERSION = "20261015-7";
 
