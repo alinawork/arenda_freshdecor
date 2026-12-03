@@ -17393,6 +17393,32 @@
       "photo": "https://drive.google.com/thumbnail?id=10_wTGVnUEe6X62NKhR_CXFQHKMuiuTDB&sz=w1600",
       "booked": false,
       "booked_until": ""
+    },
+    {
+      "sku": "01365",
+      "name": "Шары новогодние (красные прозрачные, микс размеров)",
+      "category": "Новый год",
+      "subcategory": "Игрушки",
+      "qty": 50,
+      "price": 0.5,
+      "notes": "",
+      "drive_link": "https://drive.google.com/file/d/1K5_g1cFuCDBX09EWkThl47Z7tU-irVMb/view?usp=drivesdk",
+      "photo": "https://drive.google.com/thumbnail?id=1K5_g1cFuCDBX09EWkThl47Z7tU-irVMb&sz=w1600",
+      "booked": false,
+      "booked_until": ""
+    },
+    {
+      "sku": "01366",
+      "name": "Шары новогодние (розово-красные, фактурные)",
+      "category": "Новый год",
+      "subcategory": "Игрушки",
+      "qty": 15,
+      "price": 0.7,
+      "notes": "",
+      "drive_link": "https://drive.google.com/file/d/1gIKqIVx-svFJVXv0i896fdz3YfvHKXlt/view?usp=drivesdk",
+      "photo": "https://drive.google.com/thumbnail?id=1gIKqIVx-svFJVXv0i896fdz3YfvHKXlt&sz=w1600",
+      "booked": false,
+      "booked_until": ""
     }
   ],
   "categories": [
@@ -17479,6 +17505,6 @@
     "Ящики декоративные",
     "разное"
   ],
-  "total": 1338,
+  "total": 1340,
   "booked": 0
 }
