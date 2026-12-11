@@ -250,11 +250,9 @@ h1, h2, h3, .category-copy strong, .directory-group-head strong, .empty-title {
 .favorite-btn, .detail-favorite { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.72); border-radius: 50%; background: rgba(255,255,255,.9); box-shadow: 0 8px 20px rgba(26,26,26,.1); color: var(--ink); cursor: pointer; backdrop-filter: blur(10px); }
 .favorite-btn { position: absolute; z-index: 3; top: 9px; right: 9px; }
 .favorite-btn.active, .detail-favorite.active { background: var(--bg-mint); color: var(--mint-deep); }
-.product-card-body { min-height: 91px; padding: 10px 11px 12px; }
+.product-card-body { min-height: 70px; padding: 10px 11px 12px; }
 .product-card-sku { display: block; margin-bottom: 3px; color: var(--ink-muted); font-family: var(--font-wide); font-size: 8px; letter-spacing: .05em; }
 .product-card h3 { min-height: 34px; margin-bottom: 5px; overflow: hidden; font-size: 12px; font-weight: 400; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.product-card p { font-size: 12px; font-weight: 600; }
-.product-card p small { color: var(--ink-muted); font-size: 8px; font-weight: 500; }
 
 .product-detail { margin: -18px -16px 0; }
 .detail-image { position: relative; min-height: 430px; overflow: hidden; background: linear-gradient(145deg, var(--bg-mint-soft), var(--bg-soft)); }
@@ -266,7 +264,7 @@ h1, h2, h3, .category-copy strong, .directory-group-head strong, .empty-title {
 .detail-path { display: inline-flex; margin-bottom: 12px; padding: 6px 11px; border-radius: var(--pill); background: var(--bg-mint); color: var(--mint-deep); font-family: var(--font-wide); font-size: 10px; font-weight: 300; letter-spacing: .04em; text-transform: uppercase; }
 .detail-sku { color: var(--ink-muted); font-family: var(--font-wide); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
 .detail-copy h1 { margin: 8px 0 20px; font-size: 22px; line-height: 1.1; letter-spacing: .01em; }
-.detail-facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 18px; }
+.detail-facts { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 18px; }
 .detail-facts > div { padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-soft); }
 .detail-facts span, .detail-facts small, .detail-notes > span { display: block; color: var(--ink-muted); font-family: var(--font-wide); font-size: 9px; letter-spacing: .04em; text-transform: uppercase; }
 .detail-facts strong { display: block; margin: 4px 0 1px; font-size: 15px; }

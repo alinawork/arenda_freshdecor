@@ -132,7 +132,7 @@ def parse_row(row):
     name = get(row, COL_NAME)
     price = clean_price(get(row, COL_RENT))
 
-    if not sku or not sku.isdigit() or not name or price <= 0:
+    if not sku or not sku.isdigit() or not name:
         return None
 
     status = get(row, COL_STATUS)

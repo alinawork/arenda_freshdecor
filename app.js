@@ -66,10 +66,6 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-function formatPrice(value) {
-  return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(Number(value) || 0);
-}
-
 function loadFavorites() {
   try {
     const stored = JSON.parse(localStorage.getItem(FAVORITES_STORAGE_KEY) || "[]");
@@ -369,7 +365,6 @@ function productCardHtml(product) {
     <div class="product-card-body">
       <span class="product-card-sku">${escapeHtml(product.sku)}</span>
       <h3>${escapeHtml(product.name)}</h3>
-      <p>${formatPrice(product.price)} BYN <small>/ сутки</small></p>
     </div>
   </article>`;
 }
@@ -426,7 +421,6 @@ function openProduct(sku) {
       <p class="detail-sku">Артикул ${escapeHtml(product.sku)}</p>
       <h1>${escapeHtml(product.name)}</h1>
       <div class="detail-facts">
-        <div><span>Аренда</span><strong>${formatPrice(product.price)} BYN</strong><small>за сутки</small></div>
         <div><span>Количество</span><strong>${escapeHtml(product.qty)} шт.</strong><small>в каталоге</small></div>
       </div>
       ${product.notes ? `<div class="detail-notes"><span>Примечание</span><p>${escapeHtml(product.notes)}</p></div>` : ""}
@@ -491,7 +485,7 @@ function openManagerWithText(text) {
 }
 
 function askManager(product) {
-  openManagerWithText(`Здравствуйте! Интересует позиция:\n${product.sku} — «${product.name}» — ${formatPrice(product.price)} BYN/сутки.\n\nПодскажите, пожалуйста, детали аренды.`);
+  openManagerWithText(`Здравствуйте! Интересует позиция:\n${product.sku} — «${product.name}».\n\nПодскажите, пожалуйста, детали аренды.`);
 }
 
 function askFavoritesManager() {
@@ -500,7 +494,7 @@ function askFavoritesManager() {
     tg.showAlert ? tg.showAlert("В избранном пока нет позиций.") : alert("В избранном пока нет позиций.");
     return;
   }
-  const lines = products.map((product, index) => `${index + 1}. ${product.sku} — «${product.name}» — ${formatPrice(product.price)} BYN/сутки, ${product.qty} шт.`);
+  const lines = products.map((product, index) => `${index + 1}. ${product.sku} — «${product.name}», ${product.qty} шт.`);
   openManagerWithText(`Здравствуйте! Интересуют позиции из избранного:\n\n${lines.join("\n")}\n\nПодскажите, пожалуйста, детали аренды.`);
 }
 
