@@ -24,6 +24,7 @@ const FD_BOT = Object.freeze({
   nameColumn: 5,
   photoColumn: 14,
   triggerHandler: "notifyFreshDecorSubscribers",
+  updatesTriggerHandler: "pollFreshDecorBotUpdates",
 });
 
 /** Telegram вызывает эту функцию для команд /start и /stop. */
@@ -78,31 +79,56 @@ function handleTelegramUpdate_(update) {
   }
 }
 
-/** Один раз настраивает скрытые листы, состояние каталога, webhook и триггер. */
+/** Один раз настраивает скрытые листы, состояние каталога и триггеры. */
 function setupFreshDecorBot() {
   requireBotToken_();
   ensureBotSheets_();
   initializeKnownCatalogItems_();
   installFreshDecorTrigger_();
-  setFreshDecorWebhook_();
+  installFreshDecorUpdatesTrigger_();
+  disableFreshDecorWebhook_();
+  pollFreshDecorBotUpdates();
 
   console.log("Fresh Decor bot configured");
-  return "Готово: webhook и проверка новинок каждые 15 минут включены.";
+  return "Готово: команды проверяются каждую минуту, новинки — каждые 15 минут.";
 }
 
-/** Повторно привязывает Telegram webhook к текущему развертыванию. */
-function setFreshDecorWebhook_() {
-  const webhookUrl = ScriptApp.getService().getUrl();
-  if (!webhookUrl) {
-    throw new Error(
-      "Сначала разверните проект как веб-приложение, затем снова запустите setupFreshDecorBot()."
-    );
-  }
-
-  return sendTelegram_("setWebhook", {
-    url: webhookUrl,
-    allowed_updates: ["message"],
+/** Apps Script перенаправляет ответы, поэтому Telegram читаем без webhook. */
+function disableFreshDecorWebhook_() {
+  return sendTelegram_("deleteWebhook", {
     drop_pending_updates: false,
+  });
+}
+
+/** Устанавливает проверку команд Telegram каждую минуту. */
+function installFreshDecorUpdatesTrigger_() {
+  ScriptApp.getProjectTriggers()
+    .filter((trigger) => trigger.getHandlerFunction() === FD_BOT.updatesTriggerHandler)
+    .forEach((trigger) => ScriptApp.deleteTrigger(trigger));
+
+  ScriptApp.newTrigger(FD_BOT.updatesTriggerHandler)
+    .timeBased()
+    .everyMinutes(1)
+    .create();
+}
+
+/** Получает команды /start, /stop и /help через Telegram getUpdates. */
+function pollFreshDecorBotUpdates() {
+  const properties = PropertiesService.getScriptProperties();
+  const offset = Number(properties.getProperty("TELEGRAM_UPDATE_OFFSET") || 0);
+  const updates = sendTelegram_("getUpdates", {
+    offset,
+    limit: 100,
+    timeout: 0,
+    allowed_updates: ["message"],
+  });
+
+  updates.forEach((update) => {
+    handleTelegramUpdate_(update);
+    properties.setProperty(
+      "TELEGRAM_UPDATE_OFFSET",
+      String(Number(update.update_id) + 1)
+    );
   });
 }
 
@@ -116,6 +142,31 @@ function installFreshDecorTrigger_() {
     .timeBased()
     .everyMinutes(15)
     .create();
+}
+
+/** Диагностика подключения без вывода токена. */
+function checkFreshDecorBot() {
+  const bot = sendTelegram_("getMe", {});
+  const webhook = sendTelegram_("getWebhookInfo", {});
+  const triggers = ScriptApp.getProjectTriggers().map((trigger) =>
+    trigger.getHandlerFunction()
+  );
+
+  const safeStatus = {
+    username: bot.username || "",
+    mode: webhook.url ? "webhook" : "polling",
+    pollingTrigger: triggers.includes(FD_BOT.updatesTriggerHandler),
+    updateOffset: Number(
+      PropertiesService.getScriptProperties().getProperty("TELEGRAM_UPDATE_OFFSET") || 0
+    ),
+    activeSubscribers: readActiveSubscribers_().length,
+    pendingUpdates: Number(webhook.pending_update_count || 0),
+    lastError: webhook.last_error_message || "",
+    lastErrorDate: webhook.last_error_date || "",
+  };
+
+  console.log(JSON.stringify(safeStatus));
+  return safeStatus;
 }
 
 /** Точка входа для автоматической проверки каталога. */
