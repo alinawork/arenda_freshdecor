@@ -116,9 +116,6 @@ jobs:
 
               price = clean_price(get(row, 8))
 
-              if price <= 0:
-                  continue
-
               status = get(row, 10)
               booked = is_booked(status)
 
