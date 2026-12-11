@@ -25,6 +25,7 @@ const FD_BOT = Object.freeze({
   photoColumn: 14,
   triggerHandler: "notifyFreshDecorSubscribers",
   updatesTriggerHandler: "pollFreshDecorBotUpdates",
+  maxItemsPerNotification: 50,
 });
 
 /** Telegram вызывает эту функцию для команд /start и /stop. */
@@ -84,6 +85,7 @@ function setupFreshDecorBot() {
   requireBotToken_();
   ensureBotSheets_();
   initializeKnownCatalogItems_();
+  initializeSubscriberCatalogSnapshots_();
   installFreshDecorTrigger_();
   installFreshDecorUpdatesTrigger_();
   disableFreshDecorWebhook_();
@@ -178,21 +180,34 @@ function notifyFreshDecorSubscribers() {
     ensureBotSheets_();
 
     const items = readCatalogItems_();
-    const knownSkus = readKnownSkus_();
-
-    // Первый запуск только запоминает текущий каталог — без массовой рассылки.
-    if (knownSkus.size === 0) {
-      replaceKnownSkus_(items.map((item) => item.sku));
-      return;
-    }
-
-    const newItems = items.filter((item) => !knownSkus.has(item.sku));
-    if (newItems.length === 0) return;
+    const currentSkus = items.map((item) => item.sku);
 
     const subscribers = readActiveSubscribers_();
     subscribers.forEach((subscriber) => {
+      // Для старых строк без снимка безопасно запоминаем текущий каталог.
+      if (subscriber.knownSkus === null) {
+        writeSubscriberCatalogSnapshot_(subscriber.row, currentSkus);
+        return;
+      }
+
+      const newItems = items.filter((item) => !subscriber.knownSkus.has(item.sku));
+      if (newItems.length === 0) {
+        writeSubscriberCatalogSnapshot_(subscriber.row, currentSkus);
+        return;
+      }
+
+      // Защита от случайной массовой рассылки при повреждении служебных данных.
+      if (newItems.length > FD_BOT.maxItemsPerNotification) {
+        console.error(
+          `Newsletter skipped for ${subscriber.chatId}: suspicious batch of ${newItems.length} items`
+        );
+        writeSubscriberCatalogSnapshot_(subscriber.row, currentSkus);
+        return;
+      }
+
       try {
         sendNewItemsToSubscriber_(subscriber.chatId, newItems);
+        writeSubscriberCatalogSnapshot_(subscriber.row, currentSkus);
         clearSubscriberError_(subscriber.row);
       } catch (error) {
         const code = Number(error.telegramErrorCode || 0);
@@ -210,7 +225,9 @@ function notifyFreshDecorSubscribers() {
       Utilities.sleep(1100);
     });
 
-    appendKnownSkus_(newItems.map((item) => item.sku));
+    // Общий лист состояния оставляем для диагностики, но рассылка опирается
+    // только на индивидуальный снимок каждого подписчика.
+    replaceKnownSkus_(currentSkus);
   } finally {
     lock.releaseLock();
   }
@@ -330,6 +347,9 @@ function upsertSubscriber_(message) {
   const sheet = getBotSheet_(FD_BOT.subscribersSheet);
   const chatId = String(message.chat.id);
   const now = new Date();
+  const catalogSnapshot = serializeCatalogSkus_(
+    readCatalogItems_().map((item) => item.sku)
+  );
   const values = sheet.getLastRow() > 1
     ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getDisplayValues()
     : [];
@@ -341,9 +361,10 @@ function upsertSubscriber_(message) {
     String((message.from && message.from.username) || ""),
     String((message.from && message.from.first_name) || ""),
     true,
-    index === -1 ? now : sheet.getRange(index + 2, 6).getValue() || now,
+    now,
     now,
     "",
+    catalogSnapshot,
   ];
 
   if (index === -1) {
@@ -373,14 +394,52 @@ function readActiveSubscribers_() {
   if (sheet.getLastRow() < 2) return [];
 
   return sheet
-    .getRange(2, 1, sheet.getLastRow() - 1, 8)
+    .getRange(2, 1, sheet.getLastRow() - 1, 9)
     .getValues()
     .map((row, index) => ({
       row: index + 2,
       chatId: String(row[0] || ""),
       active: row[4] === true,
+      knownSkus: parseCatalogSkus_(row[8]),
     }))
     .filter((subscriber) => subscriber.chatId && subscriber.active);
+}
+
+function serializeCatalogSkus_(skus) {
+  return JSON.stringify(skus.map((sku) => String(sku)));
+}
+
+function parseCatalogSkus_(value) {
+  const text = String(value || "").trim();
+  if (!text) return null;
+
+  try {
+    const skus = JSON.parse(text);
+    if (!Array.isArray(skus)) return null;
+    return new Set(skus.map((sku) => String(sku)));
+  } catch (error) {
+    return null;
+  }
+}
+
+function writeSubscriberCatalogSnapshot_(row, skus) {
+  const sheet = getBotSheet_(FD_BOT.subscribersSheet);
+  sheet.getRange(row, 9).setValue(serializeCatalogSkus_(skus));
+  sheet.getRange(row, 7).setValue(new Date());
+}
+
+function initializeSubscriberCatalogSnapshots_() {
+  const sheet = getBotSheet_(FD_BOT.subscribersSheet);
+  if (sheet.getLastRow() < 2) return;
+
+  const snapshot = serializeCatalogSkus_(
+    readCatalogItems_().map((item) => item.sku)
+  );
+  const rows = Array.from(
+    { length: sheet.getLastRow() - 1 },
+    () => [snapshot]
+  );
+  sheet.getRange(2, 9, rows.length, 1).setValues(rows);
 }
 
 function deactivateSubscriberRow_(row, error) {
@@ -441,21 +500,23 @@ function ensureBotSheets_() {
   let subscribers = spreadsheet.getSheetByName(FD_BOT.subscribersSheet);
   if (!subscribers) {
     subscribers = spreadsheet.insertSheet(FD_BOT.subscribersSheet);
-    subscribers.getRange(1, 1, 1, 8).setValues([[
-      "chat_id",
-      "telegram_user_id",
-      "username",
-      "Имя",
-      "Активен",
-      "Подписан",
-      "Обновлён",
-      "Последняя ошибка",
-    ]]);
-    subscribers.setFrozenRows(1);
-    subscribers.getRange("A1:H1").setFontWeight("bold").setBackground("#d9ead3");
-    subscribers.autoResizeColumns(1, 8);
-    subscribers.hideSheet();
   }
+
+  subscribers.getRange(1, 1, 1, 9).setValues([[
+    "chat_id",
+    "telegram_user_id",
+    "username",
+    "Имя",
+    "Активен",
+    "Подписан",
+    "Обновлён",
+    "Последняя ошибка",
+    "Известные артикулы",
+  ]]);
+  subscribers.setFrozenRows(1);
+  subscribers.getRange("A1:I1").setFontWeight("bold").setBackground("#d9ead3");
+  subscribers.autoResizeColumns(1, 9);
+  subscribers.hideSheet();
 
   let state = spreadsheet.getSheetByName(FD_BOT.stateSheet);
   if (!state) {
